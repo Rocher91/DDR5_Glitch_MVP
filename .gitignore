@@ -1,0 +1,79 @@
+
+# ==================================================
+# DDR5 Glitch Project - STM32CubeIDE
+# ==================================================
+
+# Build directories
+Debug/
+Release/
+build/
+Build/
+out/
+
+# Compiled objects and binaries
+*.o
+*.obj
+*.elf
+*.hex
+*.bin
+*.axf
+*.a
+*.lib
+
+# Compiler generated files
+*.d
+*.su
+*.cyclo
+*.map
+*.list
+*.lst
+*.sym
+
+# Eclipse / STM32CubeIDE workspace
+.metadata/
+.recommenders/
+RemoteSystemsTempFiles/
+*.launch
+
+# Temporary and backup files
+*.tmp
+*.temp
+*.bak
+*.old
+*.swp
+*~
+*.log
+
+# Visual Studio Code local configuration
+.vscode/
+.history/
+
+# Python temporary files
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Test results and temporary measurements
+results/raw/
+captures/tmp/
+logs/
+
+# ==================================================
+# Files required for project reconstruction
+# ==================================================
+
+!.project
+!.cproject
+!.mxproject
+!.settings/
+!.settings/**
+!*.ioc
+!*.ld
+!*.s
