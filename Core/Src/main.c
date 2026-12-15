@@ -23,6 +23,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "bitbang.h"
+#include "i3c.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -95,53 +96,20 @@ int main(void)
 	  /* USER CODE BEGIN 2 */
 
 	  BB_Init();
+	  BB_I3C_Init();
 
 	  /* USER CODE END 2 */
 
 	  /* USER CODE BEGIN WHILE */
 
+	  volatile uint8_t ccc_status = 0xFF;
 
-	  volatile uint32_t total_tests = 0;
-	  volatile uint32_t pass_count = 0;
-	  volatile uint32_t fail_count = 0;
-	  volatile uint32_t nack_count = 0;
-	  volatile uint32_t data_error_count = 0;
-
-	  volatile uint8_t status = 0;
-	  uint8_t rx_data = 0;
+	  ccc_status = BB_I3C_SendCCC(
+	      BB_I3C_CCC_SETAASA);
 
 	  while (1)
 	  {
-	      if (total_tests < 1000U)
-	      {
-	          rx_data = 0;
-
-	          status = BB_I2C_ReadReg(
-	              0x50, 0x00, &rx_data);
-
-	          total_tests++;
-
-	          if (status != BB_I2C_OK)
-	          {
-	              nack_count++;
-	              fail_count++;
-	          }
-	          else if (rx_data != 0x51)
-	          {
-	              data_error_count++;
-	              fail_count++;
-	          }
-	          else
-	          {
-	              pass_count++;
-	          }
-
-	          BB_DelayNs(100000U);
-	      }
-	      else
-	      {
-	          __NOP(); /* Breakpoint here */
-	      }
+	      __NOP();
 	  }
 
 	  /* USER CODE END 3 */
