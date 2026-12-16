@@ -19,7 +19,6 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 
-
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "bitbang.h"
@@ -66,54 +65,75 @@ static void MX_ICACHE_Init(void);
   */
 int main(void)
 {
-	  /* USER CODE BEGIN 1 */
+  /* USER CODE BEGIN 1 */
 
-	  /* USER CODE END 1 */
+  /* USER CODE END 1 */
 
-	  /* MCU Configuration */
+  /* MCU Configuration--------------------------------------------------------*/
 
-	  NVIC_SetPriorityGrouping(NVIC_PRIORITYGROUP_4);
+  /* Reset of all peripherals, Initializes the Flash interface and the Systick. */
 
-	  NVIC_SetPriority(SysTick_IRQn,
-		  NVIC_EncodePriority(
-			  NVIC_GetPriorityGrouping(), 15, 0));
+  /* System interrupt init*/
+  NVIC_SetPriorityGrouping(NVIC_PRIORITYGROUP_4);
 
-	  LL_PWR_DisableUCPDDeadBattery();
+  /* SysTick_IRQn interrupt configuration */
+  NVIC_SetPriority(SysTick_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),15, 0));
 
-	  /* USER CODE BEGIN Init */
+  /** Disable the internal Pull-Up in Dead Battery pins of UCPD peripheral
+  */
+  LL_PWR_DisableUCPDDeadBattery();
 
-	  /* USER CODE END Init */
+  /* USER CODE BEGIN Init */
 
-	  SystemClock_Config();
+  /* USER CODE END Init */
 
-	  /* USER CODE BEGIN SysInit */
+  /* Configure the system clock */
+  SystemClock_Config();
 
-	  /* USER CODE END SysInit */
+  /* USER CODE BEGIN SysInit */
 
-	  MX_GPIO_Init();
-	  MX_ICACHE_Init();
+  /* USER CODE END SysInit */
 
-	  /* USER CODE BEGIN 2 */
+  /* Initialize all configured peripherals */
+  MX_GPIO_Init();
+  MX_ICACHE_Init();
+  /* USER CODE BEGIN 2 */
 
 	  BB_Init();
 	  BB_I3C_Init();
 
-	  /* USER CODE END 2 */
+	  LL_mDelay(100);
 
-	  /* USER CODE BEGIN WHILE */
+	  volatile uint8_t scl_idle = 0xFF;
+	  volatile uint8_t sda_idle = 0xFF;
+	  scl_idle = HSCL_Read();
+	  sda_idle = HSDA_Read();
 
-	  volatile uint8_t ccc_status = 0xFF;
 
-	  ccc_status = BB_I3C_SendCCC(
-	      BB_I3C_CCC_SETAASA);
 
+  /* USER CODE END 2 */
+
+  /* Infinite loop */
+  /* USER CODE BEGIN WHILE */
+	  volatile uint8_t setaasa_status = 0xFF;
+	  volatile uint8_t broadcast_ack = 0xFF;
+	  setaasa_status = BB_I3C_SendCCC(
+	     BB_I3C_CCC_SETAASA);
+	  if (setaasa_status == 0U)
+	  {
+	     LL_mDelay(1);
+	     BB_I3C_Start();
+	     broadcast_ack = BB_I3C_WriteAddress_OD(
+	         0x7E, 0U);
+	     BB_I3C_Stop();
+	  }
 	  while (1)
 	  {
-	      __NOP();
+	     __NOP();
 	  }
+  /* USER CODE END 3 */
+}
 
-	  /* USER CODE END 3 */
-	}
 /**
   * @brief System Clock Configuration
   * @retval None
@@ -222,7 +242,7 @@ static void MX_GPIO_Init(void)
   LL_GPIO_ResetOutputPin(GPIOF, LL_GPIO_PIN_4);
 
   /**/
-  LL_GPIO_ResetOutputPin(GPIOB, LL_GPIO_PIN_0|HSCL_Pin|HSDA_Pin);
+  LL_GPIO_ResetOutputPin(GPIOB, LL_GPIO_PIN_0);
 
   /**/
   LL_GPIO_ResetOutputPin(GPIOG, LL_GPIO_PIN_4);
@@ -362,9 +382,7 @@ static void MX_GPIO_Init(void)
 
   /**/
   GPIO_InitStruct.Pin = HSCL_Pin|HSDA_Pin;
-  GPIO_InitStruct.Mode = LL_GPIO_MODE_OUTPUT;
-  GPIO_InitStruct.Speed = LL_GPIO_SPEED_FREQ_VERY_HIGH;
-  GPIO_InitStruct.OutputType = LL_GPIO_OUTPUT_PUSHPULL;
+  GPIO_InitStruct.Mode = LL_GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = LL_GPIO_PULL_NO;
   LL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 

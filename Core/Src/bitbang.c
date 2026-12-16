@@ -9,16 +9,29 @@
 
 void BB_Init(void)
 {
-    /* Enable DWT cycle counter */
-    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
-
-    DWT->CYCCNT = 0;
-
-    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
-
-    /* Release both bus lines */
-    HSCL_HighZ();
-    HSDA_HighZ();
+   /* Enable DWT cycle counter */
+   CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+   DWT->CYCCNT = 0;
+   DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+   /* Release both bus lines */
+   HSCL_HighZ();
+   HSDA_HighZ();
+   /* Configure output type */
+   LL_GPIO_SetPinOutputType(
+       GPIOB, HSCL_Pin | HSDA_Pin,
+       LL_GPIO_OUTPUT_PUSHPULL);
+   /* Configure output speed */
+   LL_GPIO_SetPinSpeed(
+       GPIOB, HSCL_Pin,
+       LL_GPIO_SPEED_FREQ_VERY_HIGH);
+   LL_GPIO_SetPinSpeed(
+       GPIOB, HSDA_Pin,
+       LL_GPIO_SPEED_FREQ_VERY_HIGH);
+   /* Disable internal pull-up/down */
+   LL_GPIO_SetPinPull(
+       GPIOB, HSCL_Pin, LL_GPIO_PULL_NO);
+   LL_GPIO_SetPinPull(
+       GPIOB, HSDA_Pin, LL_GPIO_PULL_NO);
 }
 
 void BB_I2C_Start(void)
