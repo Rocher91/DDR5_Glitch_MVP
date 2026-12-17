@@ -12,6 +12,10 @@ volatile uint8_t debug_scl_before_start;
 volatile uint8_t debug_sda_before_start;
 volatile uint8_t debug_scl_after_stop;
 volatile uint8_t debug_sda_after_stop;
+volatile uint8_t debug_ack_before;
+volatile uint8_t debug_ack_early;
+volatile uint8_t debug_ack_late;
+
 
 void BB_I3C_Init(void)
 {
@@ -90,18 +94,21 @@ void BB_I3C_WriteBit_PP(uint8_t bit)
 uint8_t BB_I3C_ReadBit_OD(void)
 {
    uint8_t bit;
-   /* Ensure clock is LOW */
    HSCL_Low();
-   /* Release SDA for target response */
    HSDA_HighZ();
    BB_DelayNs(BB_I3C_DELAY_NS);
-   /* Release clock line */
+   debug_ack_before = HSDA_Read();
+   if (debug_ack_before == 0U)
+   {
+      HSDA_Low();
+   }
    HSCL_HighZ();
+   BB_DelayNs(100U);
+   debug_ack_early = HSDA_Read();
+   BB_DelayNs(4400U);
+   debug_ack_late = HSDA_Read();
+   bit = debug_ack_before;
    BB_DelayNs(4500U);
-   /* Sample SDA */
-   bit = HSDA_Read();
-   BB_DelayNs(4500U);
-   /* Finish clock pulse */
    HSCL_Low();
    return bit;
 }

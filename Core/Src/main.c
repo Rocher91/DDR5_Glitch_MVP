@@ -116,16 +116,22 @@ int main(void)
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
 	  volatile uint8_t setaasa_status = 0xFF;
-	  volatile uint8_t broadcast_ack = 0xFF;
+	  volatile uint8_t rstdaa_status = 0xFF;
+	  volatile uint8_t i2c_status = 0xFF;
+	  uint8_t rx_data = 0xFF;
 	  setaasa_status = BB_I3C_SendCCC(
 	     BB_I3C_CCC_SETAASA);
 	  if (setaasa_status == 0U)
 	  {
 	     LL_mDelay(1);
-	     BB_I3C_Start();
-	     broadcast_ack = BB_I3C_WriteAddress_OD(
-	         0x7E, 0U);
-	     BB_I3C_Stop();
+	     rstdaa_status = BB_I3C_SendCCC(
+	         BB_I3C_CCC_RSTDAA);
+	     if (rstdaa_status == 0U)
+	     {
+	         LL_mDelay(1);
+	         i2c_status = BB_I2C_ReadReg(
+	             0x50, 0x12, &rx_data);
+	     }
 	  }
 	  while (1)
 	  {
