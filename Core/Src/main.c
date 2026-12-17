@@ -23,6 +23,7 @@
 /* USER CODE BEGIN Includes */
 #include "bitbang.h"
 #include "i3c.h"
+#include "glitch.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -101,46 +102,51 @@ int main(void)
 
   BB_Init();
   BB_I3C_Init();
-  LL_mDelay(100);
-  volatile uint8_t write_status = 0xFFU;
-  volatile uint32_t test_pass = 0U;
-  volatile uint32_t test_fail = 0U;
-  volatile uint32_t bus_error = 0U;
-  for (uint32_t i = 0U; i < 1000U; i++)
+  GLITCH_Init();
+  GLITCH_Config_t config =
   {
-     write_status = BB_I3C_WriteReg(
-         0x50U, 0x12U, 0x55U);
-     /* Check expected NACK response */
-     if (write_status == BB_I3C_ERR_BROADCAST)
-     {
-         test_pass++;
-     }
-     else
-     {
-         test_fail++;
-     }
-     /* Verify bus idle after transaction */
-     if ((HSCL_Read() == 0U) ||
-         (HSDA_Read() == 0U))
-     {
-         bus_error++;
-         break;
-     }
-     LL_mDelay(1);
+     .enabled    = 1U,
+     .width_ns   = 5U,
+     .target_bit = 3U,
+     .delay_ns   = 3000U
+  };
+  volatile uint8_t valid_status;
+  volatile uint8_t null_status;
+  volatile uint8_t invalid_enable;
+  volatile uint8_t invalid_width;
+  volatile uint8_t zero_width;
+  volatile uint32_t odr_after_errors;
+  /* Valid configuration */
+  valid_status = GLITCH_Configure(&config);
+  /* Invalid pointer */
+  null_status = GLITCH_Configure(NULL);
+  /* Invalid enable value */
+  config.enabled = 2U;
+  invalid_enable = GLITCH_Configure(&config);
+  /* Invalid pulse width */
+  config.enabled = 1U;
+  config.width_ns = 16U;
+  invalid_width = GLITCH_Configure(&config);
+  /* Zero width with glitch enabled */
+  config.width_ns = 0U;
+  zero_width = GLITCH_Configure(&config);
+  /* Verify previous valid configuration */
+  GLITCH_BeginTransaction();
+  odr_after_errors =
+     GLITCH_PORT->ODR & GLITCH_ALL_MASK;
+  GLITCH_EndTransaction();
+  /* USER CODE END 2 */
+
+  /* Infinite loop */
+  /* USER CODE BEGIN WHILE */
+  while (1)
+  {
+    /* USER CODE END WHILE */
+	 __NOP();
+    /* USER CODE BEGIN 3 */
   }
-
-   /* USER CODE END 2 */
-
-   /* Infinite loop */
-   /* USER CODE BEGIN WHILE */
-
- 	 while (1)
- 	 {
- 	    __NOP();
- 	 }
-   /* USER CODE END 3 */
- }
-
+  /* USER CODE END 3 */
+}
 
 /**
   * @brief System Clock Configuration
@@ -250,7 +256,11 @@ static void MX_GPIO_Init(void)
   LL_GPIO_ResetOutputPin(GPIOF, LL_GPIO_PIN_4);
 
   /**/
-  LL_GPIO_ResetOutputPin(GPIOB, LL_GPIO_PIN_0|DEBUG_HANDOVER_Pin);
+  LL_GPIO_ResetOutputPin(GPIOB, LL_GPIO_PIN_0);
+
+  /**/
+  LL_GPIO_ResetOutputPin(GPIOE, GLITCH_TRIGGER_Pin|GLITCH_MUX_Pin|GLITCH_WIDTH0_Pin|GLITCH_WIDTH1_Pin
+                          |GLITCH_WIDTH2_Pin|GLITCH_WIDTH3_Pin);
 
   /**/
   LL_GPIO_ResetOutputPin(GPIOG, LL_GPIO_PIN_4);
@@ -330,12 +340,13 @@ static void MX_GPIO_Init(void)
   LL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
   /**/
-  GPIO_InitStruct.Pin = DEBUG_HANDOVER_Pin;
+  GPIO_InitStruct.Pin = GLITCH_TRIGGER_Pin|GLITCH_MUX_Pin|GLITCH_WIDTH0_Pin|GLITCH_WIDTH1_Pin
+                          |GLITCH_WIDTH2_Pin|GLITCH_WIDTH3_Pin;
   GPIO_InitStruct.Mode = LL_GPIO_MODE_OUTPUT;
-  GPIO_InitStruct.Speed = LL_GPIO_SPEED_FREQ_VERY_HIGH;
+  GPIO_InitStruct.Speed = LL_GPIO_SPEED_FREQ_LOW;
   GPIO_InitStruct.OutputType = LL_GPIO_OUTPUT_PUSHPULL;
   GPIO_InitStruct.Pull = LL_GPIO_PULL_NO;
-  LL_GPIO_Init(DEBUG_HANDOVER_GPIO_Port, &GPIO_InitStruct);
+  LL_GPIO_Init(GPIOE, &GPIO_InitStruct);
 
   /**/
   GPIO_InitStruct.Pin = UCPD_CC1_Pin|UCPD_CC2_Pin;
