@@ -368,7 +368,36 @@ void BB_I3C_WriteLastBit_Read_PP(void)
    HSCL_Low();
 }
 
-
+uint8_t BB_I3C_WriteReg(
+   uint8_t address,
+   uint8_t reg,
+   uint8_t data)
+{
+   /* Broadcast address */
+   BB_I3C_Start();
+   if (BB_I3C_WriteAddress_OD(
+           BB_I3C_BROADCAST_ADDR, 0U))
+   {
+       BB_I3C_Stop();
+       return BB_I3C_ERR_BROADCAST;
+   }
+   /* Target address + Write */
+   BB_I3C_RepeatedStart();
+   if (BB_I3C_WriteAddress_PP(address, 0U))
+   {
+       BB_I3C_Stop();
+       return BB_I3C_ERR_ADDR_W;
+   }
+   /* First register address byte */
+   BB_I3C_WriteByte_PP(reg & 0x7FU);
+   /* Second register address byte */
+   BB_I3C_WriteByte_PP((reg >> 7U) & 0x01U);
+   /* Register data + odd parity */
+   BB_I3C_WriteByte_PP(data);
+   /* Terminate transaction */
+   BB_I3C_Stop();
+   return BB_I3C_OK;
+}
 
 
 

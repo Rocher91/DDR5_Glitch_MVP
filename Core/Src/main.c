@@ -102,22 +102,16 @@ int main(void)
   BB_Init();
   BB_I3C_Init();
   LL_mDelay(100);
-  uint8_t rx_i3c = 0xFFU;
-  uint8_t t_bit = 0xFFU;
-  volatile uint8_t i3c_status = 0xFFU;
+  volatile uint8_t write_status = 0xFFU;
   volatile uint32_t test_pass = 0U;
   volatile uint32_t test_fail = 0U;
   volatile uint32_t bus_error = 0U;
   for (uint32_t i = 0U; i < 1000U; i++)
   {
-     rx_i3c = 0xFFU;
-     t_bit = 0xFFU;
-     i3c_status = BB_I3C_ReadReg(
-         0x50U, 0x12U, &rx_i3c, &t_bit);
-     /* Check expected error response */
-     if ((i3c_status == BB_I3C_ERR_BROADCAST) &&
-         (rx_i3c == 0xFFU) &&
-         (t_bit == 0xFFU))
+     write_status = BB_I3C_WriteReg(
+         0x50U, 0x12U, 0x55U);
+     /* Check expected NACK response */
+     if (write_status == BB_I3C_ERR_BROADCAST)
      {
          test_pass++;
      }
@@ -134,7 +128,6 @@ int main(void)
      }
      LL_mDelay(1);
   }
-
 
    /* USER CODE END 2 */
 
