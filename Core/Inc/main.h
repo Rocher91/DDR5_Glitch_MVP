@@ -97,6 +97,8 @@ void Error_Handler(void);
 #define RMII_RXD0_GPIO_Port GPIOC
 #define RMII_RXD1_Pin LL_GPIO_PIN_5
 #define RMII_RXD1_GPIO_Port GPIOC
+#define DEBUG_HANDOVER_Pin LL_GPIO_PIN_10
+#define DEBUG_HANDOVER_GPIO_Port GPIOB
 #define UCPD_CC1_Pin LL_GPIO_PIN_13
 #define UCPD_CC1_GPIO_Port GPIOB
 #define UCPD_CC2_Pin LL_GPIO_PIN_14

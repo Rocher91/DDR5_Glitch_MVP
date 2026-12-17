@@ -97,18 +97,10 @@ uint8_t BB_I3C_ReadBit_OD(void)
    HSCL_Low();
    HSDA_HighZ();
    BB_DelayNs(BB_I3C_DELAY_NS);
-   debug_ack_before = HSDA_Read();
-   if (debug_ack_before == 0U)
-   {
-      HSDA_Low();
-   }
    HSCL_HighZ();
-   BB_DelayNs(100U);
-   debug_ack_early = HSDA_Read();
-   BB_DelayNs(4400U);
-   debug_ack_late = HSDA_Read();
-   bit = debug_ack_before;
-   BB_DelayNs(4500U);
+   BB_DelayNs(BB_I3C_DELAY_NS / 2U);
+   bit = HSDA_Read();
+   BB_DelayNs(BB_I3C_DELAY_NS / 2U);
    HSCL_Low();
    return bit;
 }
@@ -128,7 +120,14 @@ uint8_t BB_I3C_WriteAddress_OD(
     }
 
     /* Receive ACK/NACK */
-    return BB_I3C_ReadBit_OD();
+    if (rw == 0U)
+    {
+       return BB_I3C_ReadACK_Write();
+    }
+    else
+    {
+       return BB_I3C_ReadACK_Read();
+    }
 }
 
 uint8_t BB_I3C_OddParity(uint8_t data)
@@ -184,48 +183,56 @@ uint8_t BB_I3C_SendCCC(uint8_t ccc)
 void BB_I3C_RepeatedStart(void)
 {
    /* Ensure clock is LOW */
-   HSCL_Clear();
+   HSCL_Low();
    /* Drive SDA HIGH */
    HSDA_High();
    BB_DelayNs(BB_I3C_DELAY_NS);
    /* Drive SCL HIGH */
-   HSCL_Set();
+   HSCL_High();
    BB_DelayNs(BB_I3C_DELAY_NS);
    /* Repeated START condition */
    HSDA_Low();
    BB_DelayNs(BB_I3C_DELAY_NS);
-   HSCL_Clear();
+   HSCL_Low();
 }
 
-uint8_t BB_I3C_WriteAddress_PP(
-   uint8_t address,
-   uint8_t rw)
+uint8_t BB_I3C_WriteAddress_PP(uint8_t addr7, uint8_t rw)
 {
-   uint8_t data;
-   data = (address << 1) | (rw & 1U);
-   /* Transmit address + R/W */
-   for (uint8_t i = 0; i < 8; i++)
+   /* Transmit the 7-bit target address */
+   for (uint8_t i = 0U; i < 7U; i++)
    {
-       BB_I3C_WriteBit_PP(
-           (data >> (7U - i)) & 1U);
+       BB_I3C_WriteBit_PP((addr7 >> 6U) & 0x01U);
+       addr7 <<= 1U;
    }
-   /* Release SDA and receive ACK/NACK */
-   return BB_I3C_ReadBit_OD();
+   if (rw == 0U)
+   {
+       /* Write direction */
+       BB_I3C_WriteBit_PP(0U);
+       HSDA_HighZ();
+       return BB_I3C_ReadACK_Write();
+   }
+   else
+   {
+       /* Read direction with early SDA release */
+       BB_I3C_WriteLastBit_Read_PP();
+       return BB_I3C_ReadACK_Read();
+   }
 }
+
 
 uint8_t BB_I3C_ReadBit_PP(void)
 {
    uint8_t bit;
-   HSCL_Clear();
+   HSCL_Low();
    /* Target controls SDA */
    HSDA_HighZ();
    BB_DelayNs(BB_I3C_DELAY_NS);
-   HSCL_Set();
+   HSCL_High();
    BB_DelayNs(BB_I3C_DELAY_NS / 2U);
    /* Sample received bit */
    bit = HSDA_Read();
    BB_DelayNs(BB_I3C_DELAY_NS / 2U);
-   HSCL_Clear();
+   HSCL_Low();
    return bit;
 }
 
@@ -244,24 +251,31 @@ uint8_t BB_I3C_ReadData8_PP(void)
 uint8_t BB_I3C_EndRead(void)
 {
    uint8_t t_bit;
-   /* Release SDA for target T-bit */
-   HSCL_Clear();
+   HSCL_Low();
    HSDA_HighZ();
    BB_DelayNs(BB_I3C_DELAY_NS);
-   /* Ninth clock pulse */
-   HSCL_Set();
-   BB_DelayNs(BB_I3C_DELAY_NS / 2U);
-   /* Sample T-bit */
+   /* Sample target T-bit before rising edge */
    t_bit = HSDA_Read();
+   if (t_bit == 0U)
+   {
+       /* Target terminates read: maintain SDA LOW */
+       HSDA_Low();
+   }
+   /* Ninth clock pulse */
+   HSCL_High();
+   BB_DelayNs(BB_I3C_DELAY_NS / 2U);
    if (t_bit == 1U)
    {
-       /* Controller terminates read */
+       /* Target releases SDA.
+        * Controller generates Repeated START.
+        */
        HSDA_Low();
    }
    BB_DelayNs(BB_I3C_DELAY_NS / 2U);
-   HSCL_Clear();
+   HSCL_Low();
    return t_bit;
 }
+
 
 uint8_t BB_I3C_ReadReg(
    uint8_t address,
@@ -285,7 +299,11 @@ uint8_t BB_I3C_ReadReg(
        return BB_I3C_ERR_ADDR_W;
    }
    /* Register address + odd parity */
-   BB_I3C_WriteByte_PP(reg);
+   /* Volatile register address, MemReg = 0 */
+   BB_I3C_WriteByte_PP(reg & 0x7FU);
+   /* Upper register address bits */
+   BB_I3C_WriteByte_PP((reg >> 7U) & 0x01U);
+
    /* Target address + Read */
    BB_I3C_RepeatedStart();
    if (BB_I3C_WriteAddress_PP(address, 1U))
@@ -299,6 +317,55 @@ uint8_t BB_I3C_ReadReg(
    *t_bit = BB_I3C_EndRead();
    BB_I3C_Stop();
    return BB_I3C_OK;
+}
+
+uint8_t BB_I3C_ReadACK_Write(void)
+{
+   uint8_t ack;
+   HSCL_Low();
+   HSDA_HighZ();
+   BB_DelayNs(BB_I3C_DELAY_NS);
+   /* Sample target ACK */
+   ack = HSDA_Read();
+   if (ack == 0U)
+   {
+       /* Maintain SDA LOW during handover */
+       HSDA_Low();
+   }
+   HSCL_HighZ();
+   /* Preserve previously tested ACK timing */
+   BB_DelayNs(9000U);
+   HSCL_Low();
+   return ack;
+}
+
+uint8_t BB_I3C_ReadACK_Read(void)
+{
+   uint8_t ack;
+   HSCL_Low();
+   HSDA_HighZ();
+   BB_DelayNs(BB_I3C_DELAY_NS);
+   ack = HSDA_Read();
+   HSCL_HighZ();
+   BB_DelayNs(BB_I3C_DELAY_NS);
+   HSCL_Low();
+   return ack;
+}
+
+void BB_I3C_WriteLastBit_Read_PP(void)
+{
+   HSCL_Low();
+   /* R/W = 1 */
+   HSDA_High();
+   BB_DelayNs(BB_I3C_DELAY_NS);
+   HSCL_High();
+   BB_DelayNs(BB_I3C_DELAY_NS / 2U);
+   /* Release SDA during SCL HIGH */
+   //LL_GPIO_ResetOutputPin(GPIOB, LL_GPIO_PIN_10);
+   HSDA_HighZ();
+   //LL_GPIO_SetOutputPin(GPIOB, LL_GPIO_PIN_10);
+   BB_DelayNs(BB_I3C_DELAY_NS / 2U);
+   HSCL_Low();
 }
 
 

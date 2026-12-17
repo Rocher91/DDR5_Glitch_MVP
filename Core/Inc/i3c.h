@@ -60,5 +60,8 @@ uint8_t BB_I3C_ReadBit_PP(void);
 uint8_t BB_I3C_ReadData8_PP(void);
 
 uint8_t BB_I3C_EndRead(void);
+uint8_t BB_I3C_ReadACK_Write(void);
+uint8_t BB_I3C_ReadACK_Read(void);
+void BB_I3C_WriteLastBit_Read_PP(void);
 
 #endif /* INC_I3C_H_ */

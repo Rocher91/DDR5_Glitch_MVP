@@ -99,46 +99,55 @@ int main(void)
   MX_ICACHE_Init();
   /* USER CODE BEGIN 2 */
 
-	  BB_Init();
-	  BB_I3C_Init();
+  BB_Init();
+  BB_I3C_Init();
+  LL_mDelay(100);
+  uint8_t rx_i3c = 0xFFU;
+  uint8_t t_bit = 0xFFU;
+  volatile uint8_t i3c_status = 0xFFU;
+  volatile uint32_t test_pass = 0U;
+  volatile uint32_t test_fail = 0U;
+  volatile uint32_t bus_error = 0U;
+  for (uint32_t i = 0U; i < 1000U; i++)
+  {
+     rx_i3c = 0xFFU;
+     t_bit = 0xFFU;
+     i3c_status = BB_I3C_ReadReg(
+         0x50U, 0x12U, &rx_i3c, &t_bit);
+     /* Check expected error response */
+     if ((i3c_status == BB_I3C_ERR_BROADCAST) &&
+         (rx_i3c == 0xFFU) &&
+         (t_bit == 0xFFU))
+     {
+         test_pass++;
+     }
+     else
+     {
+         test_fail++;
+     }
+     /* Verify bus idle after transaction */
+     if ((HSCL_Read() == 0U) ||
+         (HSDA_Read() == 0U))
+     {
+         bus_error++;
+         break;
+     }
+     LL_mDelay(1);
+  }
 
-	  LL_mDelay(100);
 
-	  volatile uint8_t scl_idle = 0xFF;
-	  volatile uint8_t sda_idle = 0xFF;
-	  scl_idle = HSCL_Read();
-	  sda_idle = HSDA_Read();
+   /* USER CODE END 2 */
 
+   /* Infinite loop */
+   /* USER CODE BEGIN WHILE */
 
+ 	 while (1)
+ 	 {
+ 	    __NOP();
+ 	 }
+   /* USER CODE END 3 */
+ }
 
-  /* USER CODE END 2 */
-
-  /* Infinite loop */
-  /* USER CODE BEGIN WHILE */
-	  volatile uint8_t setaasa_status = 0xFF;
-	  volatile uint8_t rstdaa_status = 0xFF;
-	  volatile uint8_t i2c_status = 0xFF;
-	  uint8_t rx_data = 0xFF;
-	  setaasa_status = BB_I3C_SendCCC(
-	     BB_I3C_CCC_SETAASA);
-	  if (setaasa_status == 0U)
-	  {
-	     LL_mDelay(1);
-	     rstdaa_status = BB_I3C_SendCCC(
-	         BB_I3C_CCC_RSTDAA);
-	     if (rstdaa_status == 0U)
-	     {
-	         LL_mDelay(1);
-	         i2c_status = BB_I2C_ReadReg(
-	             0x50, 0x12, &rx_data);
-	     }
-	  }
-	  while (1)
-	  {
-	     __NOP();
-	  }
-  /* USER CODE END 3 */
-}
 
 /**
   * @brief System Clock Configuration
@@ -248,7 +257,7 @@ static void MX_GPIO_Init(void)
   LL_GPIO_ResetOutputPin(GPIOF, LL_GPIO_PIN_4);
 
   /**/
-  LL_GPIO_ResetOutputPin(GPIOB, LL_GPIO_PIN_0);
+  LL_GPIO_ResetOutputPin(GPIOB, LL_GPIO_PIN_0|DEBUG_HANDOVER_Pin);
 
   /**/
   LL_GPIO_ResetOutputPin(GPIOG, LL_GPIO_PIN_4);
@@ -326,6 +335,14 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.OutputType = LL_GPIO_OUTPUT_PUSHPULL;
   GPIO_InitStruct.Pull = LL_GPIO_PULL_NO;
   LL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+  /**/
+  GPIO_InitStruct.Pin = DEBUG_HANDOVER_Pin;
+  GPIO_InitStruct.Mode = LL_GPIO_MODE_OUTPUT;
+  GPIO_InitStruct.Speed = LL_GPIO_SPEED_FREQ_VERY_HIGH;
+  GPIO_InitStruct.OutputType = LL_GPIO_OUTPUT_PUSHPULL;
+  GPIO_InitStruct.Pull = LL_GPIO_PULL_NO;
+  LL_GPIO_Init(DEBUG_HANDOVER_GPIO_Port, &GPIO_InitStruct);
 
   /**/
   GPIO_InitStruct.Pin = UCPD_CC1_Pin|UCPD_CC2_Pin;
