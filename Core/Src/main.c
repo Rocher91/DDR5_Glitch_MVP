@@ -111,76 +111,47 @@ int main(void)
      .delay_ns   = 0U,
      .edge       = GLITCH_EDGE_RISING
   };
-  volatile uint32_t pass_count = 0U;
+  volatile uint32_t pass_nack = 0U;
+  volatile uint32_t pass_recovery = 0U;
   volatile uint32_t fail_count = 0U;
-  volatile uint32_t restore_error = 0U;
-  volatile uint32_t recovery_error = 0U;
-  volatile uint32_t iterations = 0U;
-  volatile uint8_t status_initial = 0xFFU;
-  volatile uint8_t status_write = 0xFFU;
-  volatile uint8_t status_read = 0xFFU;
-  volatile uint8_t status_restore = 0xFFU;
-  volatile uint8_t status_verify = 0xFFU;
-  uint8_t original_data[2] = {0xFFU, 0xFFU};
-  uint8_t test_data[2]     = {0x04U, 0x01U};
-  uint8_t readback_data[2] = {0xFFU, 0xFFU};
-  uint8_t final_data[2]    = {0xFFU, 0xFFU};
-  /* Read original configuration */
-  status_initial = BB_I2C_ReadRegs(
-     0x50U, 0x1EU, original_data, 2U);
-  if ((status_initial == BB_I2C_OK) &&
-     (original_data[0] == 0x00U) &&
-     (original_data[1] == 0x00U))
+  volatile uint8_t probe_ack = 0xFFU;
+  volatile uint8_t nack_status = 0xFFU;
+  volatile uint8_t recovery_status = 0xFFU;
+  volatile uint8_t last_data = 0xFFU;
+  uint8_t rx_data = 0xFFU;
+  /* Verify that address 0x52 is unused */
+  BB_I2C_Start();
+  probe_ack = BB_I2C_WriteByte(0x52U << 1U);
+  BB_I2C_Stop();
+  /* Only proceed if the address returns NACK */
+  if (probe_ack == 1U)
   {
      for (uint32_t i = 0U; i < 1000U; i++)
      {
-         iterations++;
-         /* Multi-byte write */
-         status_write = BB_I2C_WriteRegs(
-             0x50U, 0x1EU, test_data, 2U);
-         /* Verify written data */
-         status_read = BB_I2C_ReadRegs(
-             0x50U, 0x1EU, readback_data, 2U);
-         /* Multi-byte restoration */
-         status_restore = BB_I2C_WriteRegs(
-             0x50U, 0x1EU, original_data, 2U);
-         /* Verify restoration */
-         status_verify = BB_I2C_ReadRegs(
-             0x50U, 0x1EU, final_data, 2U);
-         /* Check restoration */
-         if ((status_restore != BB_I2C_OK) ||
-             (status_verify != BB_I2C_OK) ||
-             (final_data[0] != original_data[0]) ||
-             (final_data[1] != original_data[1]))
-         {
-             restore_error++;
-             fail_count++;
-             /* Recover using validated single writes */
-             uint8_t recovery_mr30 = BB_I2C_WriteReg(
-                 0x50U, 0x1EU, original_data[0]);
-             uint8_t recovery_mr31 = BB_I2C_WriteReg(
-                 0x50U, 0x1FU, original_data[1]);
-             uint8_t recovery_verify = BB_I2C_ReadRegs(
-                 0x50U, 0x1EU, final_data, 2U);
-             if ((recovery_mr30 != BB_I2C_OK) ||
-                 (recovery_mr31 != BB_I2C_OK) ||
-                 (recovery_verify != BB_I2C_OK) ||
-                 (final_data[0] != original_data[0]) ||
-                 (final_data[1] != original_data[1]))
-             {
-                 recovery_error++;
-             }
-             break;
-         }
-         /* Verify complete test */
-         if ((status_write == BB_I2C_OK) &&
-             (status_read == BB_I2C_OK) &&
-             (readback_data[0] == test_data[0]) &&
-             (readback_data[1] == test_data[1]) &&
+         /* Access unused target */
+         nack_status = BB_I2C_ReadReg(
+             0x52U, 0x00U, &rx_data);
+         if ((nack_status == BB_I2C_ERR_ADDR_W) &&
              (HSCL_Read() == 1U) &&
              (HSDA_Read() == 1U))
          {
-             pass_count++;
+             pass_nack++;
+         }
+         else
+         {
+             fail_count++;
+             break;
+         }
+         /* Recover normal SPD communication */
+         recovery_status = BB_I2C_ReadReg(
+             0x50U, 0x00U, &rx_data);
+         last_data = rx_data;
+         if ((recovery_status == BB_I2C_OK) &&
+             (rx_data == 0x51U) &&
+             (HSCL_Read() == 1U) &&
+             (HSDA_Read() == 1U))
+         {
+             pass_recovery++;
          }
          else
          {
