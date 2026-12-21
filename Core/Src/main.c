@@ -112,65 +112,47 @@ int main(void)
      .edge       = GLITCH_EDGE_RISING
   };
   volatile uint32_t pass_count = 0U;
-  volatile uint32_t fail_count = 0U;
-  volatile uint32_t restore_error = 0U;
-  volatile uint32_t iterations = 0U;
-  volatile uint8_t status_initial = 0xFFU;
-  volatile uint8_t status_write = 0xFFU;
-  volatile uint8_t status_read = 0xFFU;
-  volatile uint8_t status_restore = 0xFFU;
-  volatile uint8_t status_verify = 0xFFU;
-  volatile uint8_t original_value = 0U;
-  volatile uint8_t readback_value = 0U;
-  volatile uint8_t final_value = 0U;
-  uint8_t rx_data = 0U;
-  /* Read original configuration */
-  status_initial = BB_I2C_ReadReg(
-     0x50U, 0x1FU, &rx_data);
-  original_value = rx_data;
-  if ((status_initial == BB_I2C_OK) &&
-     (original_value == 0x00U))
+  volatile uint32_t comm_error = 0U;
+  volatile uint32_t data_error = 0U;
+  volatile uint32_t idle_error = 0U;
+  volatile uint32_t first_error_iteration = UINT32_MAX;
+  volatile uint8_t first_error_status = 0U;
+  volatile uint8_t last_status;
+  volatile uint8_t value_mr0;
+  volatile uint8_t value_mr1;
+  uint8_t rx_data[2];
+  for (uint32_t i = 0U; i < 1000U; i++)
   {
-     for (uint32_t i = 0U; i < 1000U; i++)
+     rx_data[0] = 0xFFU;
+     rx_data[1] = 0xFFU;
+     last_status = BB_I2C_ReadRegs(
+         0x50U, 0x00U, rx_data, 2U);
+     value_mr0 = rx_data[0];
+     value_mr1 = rx_data[1];
+     if (last_status != BB_I2C_OK)
      {
-         iterations++;
-         /* Write test value */
-         status_write = BB_I2C_WriteReg(
-             0x50U, 0x1FU, 0x01U);
-         /* Verify test value */
-         status_read = BB_I2C_ReadReg(
-             0x50U, 0x1FU, &rx_data);
-         readback_value = rx_data;
-         /* Restore original value */
-         status_restore = BB_I2C_WriteReg(
-             0x50U, 0x1FU, original_value);
-         /* Verify restoration */
-         status_verify = BB_I2C_ReadReg(
-             0x50U, 0x1FU, &rx_data);
-         final_value = rx_data;
-         /* Check restoration first */
-         if ((status_restore != BB_I2C_OK) ||
-             (status_verify != BB_I2C_OK) ||
-             (final_value != original_value))
-         {
-             restore_error++;
-             fail_count++;
-             break;
-         }
-         /* Check complete operation */
-         if ((status_write == BB_I2C_OK) &&
-             (status_read == BB_I2C_OK) &&
-             (readback_value == 0x01U) &&
-             (HSCL_Read() == 1U) &&
-             (HSDA_Read() == 1U))
-         {
-             pass_count++;
-         }
-         else
-         {
-             fail_count++;
-             break;
-         }
+         comm_error++;
+     }
+     else if ((rx_data[0] != 0x51U) ||
+              (rx_data[1] != 0x18U))
+     {
+         data_error++;
+     }
+     else if ((HSCL_Read() != 1U) ||
+              (HSDA_Read() != 1U))
+     {
+         idle_error++;
+     }
+     else
+     {
+         pass_count++;
+         continue;
+     }
+     /* Record first failure */
+     if (first_error_iteration == UINT32_MAX)
+     {
+         first_error_iteration = i;
+         first_error_status = last_status;
      }
   }
   /* Infinite loop */

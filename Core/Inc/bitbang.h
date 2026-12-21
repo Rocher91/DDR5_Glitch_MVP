@@ -22,6 +22,13 @@
 #define BB_I2C_ERR_REG        2U
 #define BB_I2C_ERR_ADDR_R     3U
 #define BB_I2C_ERR_DATA    4U
+#define BB_I2C_ERR_PARAM 5U
+
+uint8_t BB_I2C_ReadRegs(
+   uint8_t address,
+   uint8_t reg,
+   uint8_t *data,
+   uint16_t length);
 
 uint8_t BB_I2C_WriteReg(
     uint8_t address,
