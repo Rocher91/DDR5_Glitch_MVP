@@ -88,9 +88,14 @@ void BB_I3C_WriteBit_PP(uint8_t bit)
        HSDA_Low();
    }
    BB_DelayNs(BB_I3C_DELAY_NS);
+   /* Rising edge */
    HSCL_High();
+   GLITCH_OnClockEdge(GLITCH_EDGE_RISING);
    BB_DelayNs(BB_I3C_DELAY_NS);
+   /* Falling edge */
    HSCL_Low();
+   GLITCH_OnClockEdge(GLITCH_EDGE_FALLING);
+   /* Advance to next bit */
    GLITCH_CountBit();
 }
 

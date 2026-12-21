@@ -24,6 +24,8 @@
 #define BB_I3C_ERR_ADDR_W       2U
 #define BB_I3C_ERR_ADDR_R       3U
 
+
+
 uint8_t BB_I3C_ReadReg(
    uint8_t address,
    uint8_t reg,

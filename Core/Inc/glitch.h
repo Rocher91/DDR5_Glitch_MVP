@@ -24,10 +24,15 @@
 #define GLITCH_WIDTH_MAX_NS  15U
 #define GLITCH_MUX_BYPASS    0U
 #define GLITCH_MUX_PULSE     1U
+#define GLITCH_DELAY_MAX_NS 1000U
 
 
 
-
+typedef enum
+{
+   GLITCH_EDGE_RISING  = 0U,
+   GLITCH_EDGE_FALLING = 1U
+} GLITCH_Edge_t;
 
 typedef struct
 {
@@ -35,12 +40,14 @@ typedef struct
    uint8_t width_ns;
    uint32_t target_bit;
    uint32_t delay_ns;
+   GLITCH_Edge_t edge;
 } GLITCH_Config_t;
 
 typedef struct
 {
    uint32_t bit_counter;
    uint8_t fired;
+   uint8_t active;
 } GLITCH_State_t;
 
 /* Public API */
@@ -61,6 +68,11 @@ void GLITCH_EndTransaction(void);
 void GLITCH_CountBit(void);
 uint32_t GLITCH_GetBitCounter(void);
 uint8_t GLITCH_HasFired(void);
+uint8_t GLITCH_IsActive(void);
+uint8_t GLITCH_IsTargetBit(void);
+uint8_t GLITCH_TryTrigger(void);
+uint8_t GLITCH_IsTargetEdge(GLITCH_Edge_t edge);
+uint8_t GLITCH_OnClockEdge(GLITCH_Edge_t edge);
 
 
 #endif /* INC_GLITCH_H_ */

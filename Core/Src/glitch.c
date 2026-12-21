@@ -21,6 +21,7 @@ void GLITCH_Init(void)
     * MUX     = 0 (passthrough)
     */
    GLITCH_PORT->BSRR = (GLITCH_ALL_MASK << 16U);
+   glitch_state.active = 0U;
 }
 
 uint8_t GLITCH_SetWidth(uint8_t width)
@@ -81,7 +82,15 @@ void GLITCH_Trigger(void)
 
 uint8_t GLITCH_Configure(
    const GLITCH_Config_t *config)
+
 {
+
+	/* Reject configuration during active transaction */
+	if (glitch_state.active == 1U)
+	{
+	   return 1U;
+	}
+
    /* Validate configuration pointer */
    if (config == NULL)
    {
@@ -103,6 +112,19 @@ uint8_t GLITCH_Configure(
    {
        return 1U;
    }
+
+   /* Validate reference edge */
+   if ((config->edge != GLITCH_EDGE_RISING) &&
+      (config->edge != GLITCH_EDGE_FALLING))
+   {
+      return 1U;
+   }
+   /* Validate trigger delay */
+   if (config->delay_ns > GLITCH_DELAY_MAX_NS)
+   {
+      return 1U;
+   }
+
    /* Store configuration */
    glitch_config = *config;
    /* Reset execution state */
@@ -129,6 +151,8 @@ void GLITCH_BeginTransaction(void)
    {
        GLITCH_SetWidth(0U);
    }
+
+   glitch_state.active = 1U;
 }
 void GLITCH_EndTransaction(void)
 {
@@ -136,13 +160,18 @@ void GLITCH_EndTransaction(void)
    GLITCH_TriggerLow();
    GLITCH_SetMux(GLITCH_MUX_BYPASS);
    GLITCH_SetWidth(0U);
+
+   glitch_state.active = 0U;
 }
 
 void GLITCH_CountBit(void)
 {
-   /* Advance to the next bit */
-   glitch_state.bit_counter++;
+   if (glitch_state.active == 1U)
+   {
+       glitch_state.bit_counter++;
+   }
 }
+
 uint32_t GLITCH_GetBitCounter(void)
 {
    return glitch_state.bit_counter;
@@ -152,3 +181,74 @@ uint8_t GLITCH_HasFired(void)
    return glitch_state.fired;
 }
 
+uint8_t GLITCH_IsActive(void)
+{
+   return glitch_state.active;
+}
+
+uint8_t GLITCH_IsTargetBit(void)
+{
+   if (glitch_state.active == 0U)
+   {
+       return 0U;
+   }
+   if (glitch_config.enabled == 0U)
+   {
+       return 0U;
+   }
+   if (glitch_state.fired == 1U)
+   {
+       return 0U;
+   }
+   if (glitch_state.bit_counter ==
+       glitch_config.target_bit)
+   {
+       return 1U;
+   }
+   return 0U;
+}
+
+static inline void GLITCH_ExecuteTrigger(void)
+{
+   if (glitch_config.delay_ns > 0U)
+   {
+       BB_DelayNs(glitch_config.delay_ns);
+   }
+   GLITCH_Trigger();
+   glitch_state.fired = 1U;
+}
+
+uint8_t GLITCH_TryTrigger(void)
+{
+   if (GLITCH_IsTargetBit() == 0U)
+   {
+       return 0U;
+   }
+   GLITCH_ExecuteTrigger();
+   return 1U;
+}
+
+uint8_t GLITCH_IsTargetEdge(GLITCH_Edge_t edge)
+{
+   /* Check transaction and target bit */
+   if (GLITCH_IsTargetBit() == 0U)
+   {
+       return 0U;
+   }
+   /* Check selected reference edge */
+   if (edge != glitch_config.edge)
+   {
+       return 0U;
+   }
+   return 1U;
+}
+
+uint8_t GLITCH_OnClockEdge(GLITCH_Edge_t edge)
+{
+   if (GLITCH_IsTargetEdge(edge) == 0U)
+   {
+       return 0U;
+   }
+   GLITCH_ExecuteTrigger();
+   return 1U;
+}

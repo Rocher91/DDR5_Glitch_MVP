@@ -103,71 +103,34 @@ int main(void)
   BB_Init();
   BB_I3C_Init();
   GLITCH_Init();
-  LL_mDelay(100);
-  volatile uint32_t pass_ccc = 0U;
-  volatile uint32_t pass_read = 0U;
-  volatile uint32_t pass_write = 0U;
-  volatile uint32_t fail_count = 0U;
-  uint8_t status;
-  uint8_t rx_data = 0U;
-  uint8_t t_bit = 0U;
-  for (uint32_t i = 0U; i < 1000U; i++)
-  {
-     for (uint8_t test = 0U; test < 3U; test++)
-     {
-         switch (test)
-         {
-             case 0U:
-                 status = BB_I3C_SendCCC(
-                     BB_I3C_CCC_SETAASA);
-                 break;
-             case 1U:
-                 status = BB_I3C_ReadReg(
-                     0x50U, 0x00U,
-  &rx_data, &t_bit);
-                 break;
-             default:
-                 status = BB_I3C_WriteReg(
-                     0x50U, 0x00U, 0x55U);
-                 break;
-         }
-         if ((status == 1U) &&
-             (GLITCH_GetBitCounter() == 9U) &&
-             (GLITCH_HasFired() == 0U) &&
-             (HSCL_Read() == 1U) &&
-             (HSDA_Read() == 1U) &&
-             ((GLITCH_PORT->ODR &
-               GLITCH_ALL_MASK) == 0U))
-         {
-             switch (test)
-             {
-                 case 0U:
-                     pass_ccc++;
-                     break;
-                 case 1U:
-                     pass_read++;
-                     break;
-                 default:
-                     pass_write++;
-                     break;
-             }
-         }
-         else
-         {
-             fail_count++;
-         }
-         LL_mDelay(1);
-     }
-  }
-  /* USER CODE END 2 */
+  GLITCH_Config_t config = {
+     .enabled = 1U,
+     .width_ns = 5U,
+     .target_bit = 3U,
+     .delay_ns = 0U,
+     .edge = GLITCH_EDGE_RISING
+  };
+  volatile uint8_t config_status;
+  volatile uint8_t fired_status;
+  volatile uint32_t bit_count;
+  volatile uint32_t gpio_state;
+  config_status = GLITCH_Configure(&config);
+
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    /* USER CODE END WHILE */
-	 __NOP();
-    /* USER CODE BEGIN 3 */
+     GLITCH_BeginTransaction();
+     BB_I3C_Start();
+     BB_I3C_WriteByte_PP(0x55U);
+     BB_I3C_Stop();
+     GLITCH_EndTransaction();
+     fired_status = GLITCH_HasFired();
+     bit_count = GLITCH_GetBitCounter();
+     gpio_state = GLITCH_PORT->ODR &
+                  GLITCH_ALL_MASK;
+     LL_mDelay(10);
   }
   /* USER CODE END 3 */
 }
