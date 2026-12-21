@@ -137,3 +137,18 @@ void GLITCH_EndTransaction(void)
    GLITCH_SetMux(GLITCH_MUX_BYPASS);
    GLITCH_SetWidth(0U);
 }
+
+void GLITCH_CountBit(void)
+{
+   /* Advance to the next bit */
+   glitch_state.bit_counter++;
+}
+uint32_t GLITCH_GetBitCounter(void)
+{
+   return glitch_state.bit_counter;
+}
+uint8_t GLITCH_HasFired(void)
+{
+   return glitch_state.fired;
+}
+

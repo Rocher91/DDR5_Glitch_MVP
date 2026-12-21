@@ -58,6 +58,9 @@ uint8_t GLITCH_Configure(
 const GLITCH_Config_t *config);
 void GLITCH_BeginTransaction(void);
 void GLITCH_EndTransaction(void);
+void GLITCH_CountBit(void);
+uint32_t GLITCH_GetBitCounter(void);
+uint8_t GLITCH_HasFired(void);
 
 
 #endif /* INC_GLITCH_H_ */

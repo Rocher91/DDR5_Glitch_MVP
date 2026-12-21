@@ -103,38 +103,62 @@ int main(void)
   BB_Init();
   BB_I3C_Init();
   GLITCH_Init();
-  GLITCH_Config_t config =
+  LL_mDelay(100);
+  volatile uint32_t pass_ccc = 0U;
+  volatile uint32_t pass_read = 0U;
+  volatile uint32_t pass_write = 0U;
+  volatile uint32_t fail_count = 0U;
+  uint8_t status;
+  uint8_t rx_data = 0U;
+  uint8_t t_bit = 0U;
+  for (uint32_t i = 0U; i < 1000U; i++)
   {
-     .enabled    = 1U,
-     .width_ns   = 5U,
-     .target_bit = 3U,
-     .delay_ns   = 3000U
-  };
-  volatile uint8_t valid_status;
-  volatile uint8_t null_status;
-  volatile uint8_t invalid_enable;
-  volatile uint8_t invalid_width;
-  volatile uint8_t zero_width;
-  volatile uint32_t odr_after_errors;
-  /* Valid configuration */
-  valid_status = GLITCH_Configure(&config);
-  /* Invalid pointer */
-  null_status = GLITCH_Configure(NULL);
-  /* Invalid enable value */
-  config.enabled = 2U;
-  invalid_enable = GLITCH_Configure(&config);
-  /* Invalid pulse width */
-  config.enabled = 1U;
-  config.width_ns = 16U;
-  invalid_width = GLITCH_Configure(&config);
-  /* Zero width with glitch enabled */
-  config.width_ns = 0U;
-  zero_width = GLITCH_Configure(&config);
-  /* Verify previous valid configuration */
-  GLITCH_BeginTransaction();
-  odr_after_errors =
-     GLITCH_PORT->ODR & GLITCH_ALL_MASK;
-  GLITCH_EndTransaction();
+     for (uint8_t test = 0U; test < 3U; test++)
+     {
+         switch (test)
+         {
+             case 0U:
+                 status = BB_I3C_SendCCC(
+                     BB_I3C_CCC_SETAASA);
+                 break;
+             case 1U:
+                 status = BB_I3C_ReadReg(
+                     0x50U, 0x00U,
+  &rx_data, &t_bit);
+                 break;
+             default:
+                 status = BB_I3C_WriteReg(
+                     0x50U, 0x00U, 0x55U);
+                 break;
+         }
+         if ((status == 1U) &&
+             (GLITCH_GetBitCounter() == 9U) &&
+             (GLITCH_HasFired() == 0U) &&
+             (HSCL_Read() == 1U) &&
+             (HSDA_Read() == 1U) &&
+             ((GLITCH_PORT->ODR &
+               GLITCH_ALL_MASK) == 0U))
+         {
+             switch (test)
+             {
+                 case 0U:
+                     pass_ccc++;
+                     break;
+                 case 1U:
+                     pass_read++;
+                     break;
+                 default:
+                     pass_write++;
+                     break;
+             }
+         }
+         else
+         {
+             fail_count++;
+         }
+         LL_mDelay(1);
+     }
+  }
   /* USER CODE END 2 */
 
   /* Infinite loop */

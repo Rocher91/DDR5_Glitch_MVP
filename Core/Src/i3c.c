@@ -6,6 +6,7 @@
  */
 
 #include "i3c.h"
+#include "glitch.h"
 
 
 volatile uint8_t debug_scl_before_start;
@@ -71,6 +72,7 @@ void BB_I3C_WriteBit_OD(uint8_t bit)
    BB_DelayNs(BB_I3C_DELAY_NS);
    /* Finish clock pulse */
    HSCL_Low();
+   GLITCH_CountBit();
 }
 
 
@@ -89,6 +91,7 @@ void BB_I3C_WriteBit_PP(uint8_t bit)
    HSCL_High();
    BB_DelayNs(BB_I3C_DELAY_NS);
    HSCL_Low();
+   GLITCH_CountBit();
 }
 
 uint8_t BB_I3C_ReadBit_OD(void)
@@ -102,6 +105,8 @@ uint8_t BB_I3C_ReadBit_OD(void)
    bit = HSDA_Read();
    BB_DelayNs(BB_I3C_DELAY_NS / 2U);
    HSCL_Low();
+   GLITCH_CountBit();
+
    return bit;
 }
 
@@ -158,26 +163,23 @@ void BB_I3C_WriteByte_PP(uint8_t data)
 
 uint8_t BB_I3C_SendCCC(uint8_t ccc)
 {
-    uint8_t ack;
-
-    BB_I3C_Start();
-
-    /* Broadcast address in open-drain */
-    ack = BB_I3C_WriteAddress_OD(
-        BB_I3C_BROADCAST_ADDR, 0U);
-
-    if (ack != 0U)
-    {
-        BB_I3C_Stop();
-        return 1U;
-    }
-
-    /* CCC in push-pull with odd parity */
-    BB_I3C_WriteByte_PP(ccc);
-
-    BB_I3C_Stop();
-
-    return 0U;
+   uint8_t ack;
+   GLITCH_BeginTransaction();
+   BB_I3C_Start();
+   /* Broadcast address in open-drain */
+   ack = BB_I3C_WriteAddress_OD(
+       BB_I3C_BROADCAST_ADDR, 0U);
+   if (ack != 0U)
+   {
+       BB_I3C_Stop();
+       GLITCH_EndTransaction();
+       return 1U;
+   }
+   /* CCC in push-pull with odd parity */
+   BB_I3C_WriteByte_PP(ccc);
+   BB_I3C_Stop();
+   GLITCH_EndTransaction();
+   return 0U;
 }
 
 void BB_I3C_RepeatedStart(void)
@@ -233,6 +235,8 @@ uint8_t BB_I3C_ReadBit_PP(void)
    bit = HSDA_Read();
    BB_DelayNs(BB_I3C_DELAY_NS / 2U);
    HSCL_Low();
+   GLITCH_CountBit();
+
    return bit;
 }
 
@@ -273,6 +277,8 @@ uint8_t BB_I3C_EndRead(void)
    }
    BB_DelayNs(BB_I3C_DELAY_NS / 2U);
    HSCL_Low();
+   GLITCH_CountBit();
+
    return t_bit;
 }
 
@@ -283,12 +289,14 @@ uint8_t BB_I3C_ReadReg(
    uint8_t *data,
    uint8_t *t_bit)
 {
+   GLITCH_BeginTransaction();
    /* Broadcast address */
    BB_I3C_Start();
    if (BB_I3C_WriteAddress_OD(
            BB_I3C_BROADCAST_ADDR, 0U))
    {
        BB_I3C_Stop();
+       GLITCH_EndTransaction();
        return BB_I3C_ERR_BROADCAST;
    }
    /* Target address + Write */
@@ -296,19 +304,19 @@ uint8_t BB_I3C_ReadReg(
    if (BB_I3C_WriteAddress_PP(address, 0U))
    {
        BB_I3C_Stop();
+       GLITCH_EndTransaction();
        return BB_I3C_ERR_ADDR_W;
    }
-   /* Register address + odd parity */
-   /* Volatile register address, MemReg = 0 */
+   /* First register address byte */
    BB_I3C_WriteByte_PP(reg & 0x7FU);
-   /* Upper register address bits */
+   /* Second register address byte */
    BB_I3C_WriteByte_PP((reg >> 7U) & 0x01U);
-
    /* Target address + Read */
    BB_I3C_RepeatedStart();
    if (BB_I3C_WriteAddress_PP(address, 1U))
    {
        BB_I3C_Stop();
+       GLITCH_EndTransaction();
        return BB_I3C_ERR_ADDR_R;
    }
    /* Receive one SDR data byte */
@@ -316,6 +324,7 @@ uint8_t BB_I3C_ReadReg(
    /* Terminate read */
    *t_bit = BB_I3C_EndRead();
    BB_I3C_Stop();
+   GLITCH_EndTransaction();
    return BB_I3C_OK;
 }
 
@@ -336,6 +345,8 @@ uint8_t BB_I3C_ReadACK_Write(void)
    /* Preserve previously tested ACK timing */
    BB_DelayNs(9000U);
    HSCL_Low();
+   GLITCH_CountBit();
+
    return ack;
 }
 
@@ -349,6 +360,8 @@ uint8_t BB_I3C_ReadACK_Read(void)
    HSCL_HighZ();
    BB_DelayNs(BB_I3C_DELAY_NS);
    HSCL_Low();
+   GLITCH_CountBit();
+
    return ack;
 }
 
@@ -366,6 +379,7 @@ void BB_I3C_WriteLastBit_Read_PP(void)
    //LL_GPIO_SetOutputPin(GPIOB, LL_GPIO_PIN_10);
    BB_DelayNs(BB_I3C_DELAY_NS / 2U);
    HSCL_Low();
+   GLITCH_CountBit();
 }
 
 uint8_t BB_I3C_WriteReg(
@@ -373,12 +387,14 @@ uint8_t BB_I3C_WriteReg(
    uint8_t reg,
    uint8_t data)
 {
+   GLITCH_BeginTransaction();
    /* Broadcast address */
    BB_I3C_Start();
    if (BB_I3C_WriteAddress_OD(
            BB_I3C_BROADCAST_ADDR, 0U))
    {
        BB_I3C_Stop();
+       GLITCH_EndTransaction();
        return BB_I3C_ERR_BROADCAST;
    }
    /* Target address + Write */
@@ -386,6 +402,7 @@ uint8_t BB_I3C_WriteReg(
    if (BB_I3C_WriteAddress_PP(address, 0U))
    {
        BB_I3C_Stop();
+       GLITCH_EndTransaction();
        return BB_I3C_ERR_ADDR_W;
    }
    /* First register address byte */
@@ -396,8 +413,10 @@ uint8_t BB_I3C_WriteReg(
    BB_I3C_WriteByte_PP(data);
    /* Terminate transaction */
    BB_I3C_Stop();
+   GLITCH_EndTransaction();
    return BB_I3C_OK;
 }
+
 
 
 
