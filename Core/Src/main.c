@@ -111,57 +111,54 @@ int main(void)
      .delay_ns   = 0U,
      .edge       = GLITCH_EDGE_RISING
   };
-  volatile uint32_t pass_nack = 0U;
-  volatile uint32_t pass_recovery = 0U;
-  volatile uint32_t fail_count = 0U;
-  volatile uint8_t probe_ack = 0xFFU;
-  volatile uint8_t nack_status = 0xFFU;
-  volatile uint8_t recovery_status = 0xFFU;
-  volatile uint8_t last_data = 0xFFU;
+  volatile uint8_t config_status;
+  volatile uint8_t status_i2c = 0xFFU;
+  volatile uint8_t status_setaasa = 0xFFU;
+  volatile uint8_t status_i3c_read = 0xFFU;
+  volatile uint8_t data_i2c = 0xFFU;
+  volatile uint8_t data_i3c = 0xFFU;
+  volatile uint8_t t_bit_i3c = 0xFFU;
+  volatile uint32_t count_setaasa = 0U;
+  volatile uint32_t count_i3c_read = 0U;
+  volatile uint8_t scl_idle;
+  volatile uint8_t sda_idle;
+  volatile uint8_t fired_status;
   uint8_t rx_data = 0xFFU;
-  /* Verify that address 0x52 is unused */
-  BB_I2C_Start();
-  probe_ack = BB_I2C_WriteByte(0x52U << 1U);
-  BB_I2C_Stop();
-  /* Only proceed if the address returns NACK */
-  if (probe_ack == 1U)
+  uint8_t rx_i3c = 0xFFU;
+  uint8_t t_bit = 0xFFU;
+  /* Step 1: Configure glitch module disabled */
+  config_status = GLITCH_Configure(&config);
+  /* Step 2: Verify communication in I2C mode */
+  if (config_status == 0U)
   {
-     for (uint32_t i = 0U; i < 1000U; i++)
-     {
-         /* Access unused target */
-         nack_status = BB_I2C_ReadReg(
-             0x52U, 0x00U, &rx_data);
-         if ((nack_status == BB_I2C_ERR_ADDR_W) &&
-             (HSCL_Read() == 1U) &&
-             (HSDA_Read() == 1U))
-         {
-             pass_nack++;
-         }
-         else
-         {
-             fail_count++;
-             break;
-         }
-         /* Recover normal SPD communication */
-         recovery_status = BB_I2C_ReadReg(
-             0x50U, 0x00U, &rx_data);
-         last_data = rx_data;
-         if ((recovery_status == BB_I2C_OK) &&
-             (rx_data == 0x51U) &&
-             (HSCL_Read() == 1U) &&
-             (HSDA_Read() == 1U))
-         {
-             pass_recovery++;
-         }
-         else
-         {
-             fail_count++;
-             break;
-         }
-     }
+     status_i2c = BB_I2C_ReadReg(
+         0x50U, 0x00U, &rx_data);
+     data_i2c = rx_data;
   }
-
-  /* Infinite loop */
+  /* Step 3: Switch to I3C mode */
+  if ((status_i2c == BB_I2C_OK) &&
+     (data_i2c == 0x51U))
+  {
+     status_setaasa = BB_I3C_SendCCC(
+         BB_I3C_CCC_SETAASA);
+     count_setaasa = GLITCH_GetBitCounter();
+  }
+  /* Step 4: Verify communication in I3C mode */
+  if (status_setaasa == BB_I3C_OK)
+  {
+     status_i3c_read = BB_I3C_ReadReg(
+         0x50U,
+         0x00U,
+  &rx_i3c,
+  &t_bit);
+     data_i3c = rx_i3c;
+     t_bit_i3c = t_bit;
+     count_i3c_read = GLITCH_GetBitCounter();
+  }
+  /* Step 5: Verify final bus state */
+  scl_idle = HSCL_Read();
+  sda_idle = HSDA_Read();
+  fired_status = GLITCH_HasFired();
   /* USER CODE BEGIN WHILE */
   while (1)
   {
