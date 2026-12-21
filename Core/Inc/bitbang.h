@@ -141,5 +141,10 @@ uint8_t BB_I2C_WriteByte(uint8_t data);
 uint8_t BB_I2C_ReadByte(uint8_t ack);
 void BB_I2C_RepeatedStart(void);
 
+uint8_t BB_I2C_WriteRegs(
+   uint8_t address,
+   uint8_t reg,
+   const uint8_t *data,
+   uint16_t length);
 
 #endif /* INC_BITBANG_H_ */

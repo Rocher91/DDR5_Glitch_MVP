@@ -112,49 +112,84 @@ int main(void)
      .edge       = GLITCH_EDGE_RISING
   };
   volatile uint32_t pass_count = 0U;
-  volatile uint32_t comm_error = 0U;
-  volatile uint32_t data_error = 0U;
-  volatile uint32_t idle_error = 0U;
-  volatile uint32_t first_error_iteration = UINT32_MAX;
-  volatile uint8_t first_error_status = 0U;
-  volatile uint8_t last_status;
-  volatile uint8_t value_mr0;
-  volatile uint8_t value_mr1;
-  uint8_t rx_data[2];
-  for (uint32_t i = 0U; i < 1000U; i++)
+  volatile uint32_t fail_count = 0U;
+  volatile uint32_t restore_error = 0U;
+  volatile uint32_t recovery_error = 0U;
+  volatile uint32_t iterations = 0U;
+  volatile uint8_t status_initial = 0xFFU;
+  volatile uint8_t status_write = 0xFFU;
+  volatile uint8_t status_read = 0xFFU;
+  volatile uint8_t status_restore = 0xFFU;
+  volatile uint8_t status_verify = 0xFFU;
+  uint8_t original_data[2] = {0xFFU, 0xFFU};
+  uint8_t test_data[2]     = {0x04U, 0x01U};
+  uint8_t readback_data[2] = {0xFFU, 0xFFU};
+  uint8_t final_data[2]    = {0xFFU, 0xFFU};
+  /* Read original configuration */
+  status_initial = BB_I2C_ReadRegs(
+     0x50U, 0x1EU, original_data, 2U);
+  if ((status_initial == BB_I2C_OK) &&
+     (original_data[0] == 0x00U) &&
+     (original_data[1] == 0x00U))
   {
-     rx_data[0] = 0xFFU;
-     rx_data[1] = 0xFFU;
-     last_status = BB_I2C_ReadRegs(
-         0x50U, 0x00U, rx_data, 2U);
-     value_mr0 = rx_data[0];
-     value_mr1 = rx_data[1];
-     if (last_status != BB_I2C_OK)
+     for (uint32_t i = 0U; i < 1000U; i++)
      {
-         comm_error++;
-     }
-     else if ((rx_data[0] != 0x51U) ||
-              (rx_data[1] != 0x18U))
-     {
-         data_error++;
-     }
-     else if ((HSCL_Read() != 1U) ||
-              (HSDA_Read() != 1U))
-     {
-         idle_error++;
-     }
-     else
-     {
-         pass_count++;
-         continue;
-     }
-     /* Record first failure */
-     if (first_error_iteration == UINT32_MAX)
-     {
-         first_error_iteration = i;
-         first_error_status = last_status;
+         iterations++;
+         /* Multi-byte write */
+         status_write = BB_I2C_WriteRegs(
+             0x50U, 0x1EU, test_data, 2U);
+         /* Verify written data */
+         status_read = BB_I2C_ReadRegs(
+             0x50U, 0x1EU, readback_data, 2U);
+         /* Multi-byte restoration */
+         status_restore = BB_I2C_WriteRegs(
+             0x50U, 0x1EU, original_data, 2U);
+         /* Verify restoration */
+         status_verify = BB_I2C_ReadRegs(
+             0x50U, 0x1EU, final_data, 2U);
+         /* Check restoration */
+         if ((status_restore != BB_I2C_OK) ||
+             (status_verify != BB_I2C_OK) ||
+             (final_data[0] != original_data[0]) ||
+             (final_data[1] != original_data[1]))
+         {
+             restore_error++;
+             fail_count++;
+             /* Recover using validated single writes */
+             uint8_t recovery_mr30 = BB_I2C_WriteReg(
+                 0x50U, 0x1EU, original_data[0]);
+             uint8_t recovery_mr31 = BB_I2C_WriteReg(
+                 0x50U, 0x1FU, original_data[1]);
+             uint8_t recovery_verify = BB_I2C_ReadRegs(
+                 0x50U, 0x1EU, final_data, 2U);
+             if ((recovery_mr30 != BB_I2C_OK) ||
+                 (recovery_mr31 != BB_I2C_OK) ||
+                 (recovery_verify != BB_I2C_OK) ||
+                 (final_data[0] != original_data[0]) ||
+                 (final_data[1] != original_data[1]))
+             {
+                 recovery_error++;
+             }
+             break;
+         }
+         /* Verify complete test */
+         if ((status_write == BB_I2C_OK) &&
+             (status_read == BB_I2C_OK) &&
+             (readback_data[0] == test_data[0]) &&
+             (readback_data[1] == test_data[1]) &&
+             (HSCL_Read() == 1U) &&
+             (HSDA_Read() == 1U))
+         {
+             pass_count++;
+         }
+         else
+         {
+             fail_count++;
+             break;
+         }
      }
   }
+
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)

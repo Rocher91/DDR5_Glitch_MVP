@@ -295,3 +295,42 @@ uint8_t BB_I2C_ReadRegs(
    BB_I2C_Stop();
    return BB_I2C_OK;
   }
+
+uint8_t BB_I2C_WriteRegs(
+   uint8_t address,
+   uint8_t reg,
+   const uint8_t *data,
+   uint16_t length)
+{
+   /* Validate parameters */
+   if ((data == NULL) ||
+       (length == 0U) ||
+       (address > 0x7FU))
+   {
+       return BB_I2C_ERR_PARAM;
+   }
+   BB_I2C_Start();
+   /* Target address + Write */
+   if (BB_I2C_WriteByte(address << 1))
+   {
+       BB_I2C_Stop();
+       return BB_I2C_ERR_ADDR_W;
+   }
+   /* Register address */
+   if (BB_I2C_WriteByte(reg))
+   {
+       BB_I2C_Stop();
+       return BB_I2C_ERR_REG;
+   }
+   /* Sequential write */
+   for (uint16_t i = 0U; i < length; i++)
+   {
+       if (BB_I2C_WriteByte(data[i]))
+       {
+           BB_I2C_Stop();
+           return BB_I2C_ERR_DATA;
+       }
+   }
+   BB_I2C_Stop();
+   return BB_I2C_OK;
+}
