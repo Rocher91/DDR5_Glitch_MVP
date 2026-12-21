@@ -104,33 +104,82 @@ int main(void)
   BB_I3C_Init();
   GLITCH_Init();
   GLITCH_Config_t config = {
-     .enabled = 1U,
-     .width_ns = 5U,
-     .target_bit = 3U,
-     .delay_ns = 0U,
-     .edge = GLITCH_EDGE_RISING
+     .enabled    = 0U,
+     .width_ns   = 0U,
+     .target_bit = 0U,
+     .delay_ns   = 0U,
+     .edge       = GLITCH_EDGE_RISING
   };
   volatile uint8_t config_status;
-  volatile uint8_t fired_status;
-  volatile uint32_t bit_count;
-  volatile uint32_t gpio_state;
+  volatile uint32_t pass_ccc = 0U;
+  volatile uint32_t pass_read = 0U;
+  volatile uint32_t pass_write = 0U;
+  volatile uint32_t fail_count = 0U;
+  uint8_t status;
+  uint8_t rx_data = 0U;
+  uint8_t t_bit = 0U;
   config_status = GLITCH_Configure(&config);
-
-
+  if (config_status == 0U)
+  {
+     for (uint32_t i = 0U; i < 1000U; i++)
+     {
+         /* CCC NACK recovery test */
+         status = BB_I3C_SendCCC(BB_I3C_CCC_RSTDAA);
+         if ((status == BB_I3C_ERR_BROADCAST) &&
+             (HSCL_Read() == 1U) &&
+             (HSDA_Read() == 1U) &&
+             (GLITCH_IsActive() == 0U) &&
+             (GLITCH_HasFired() == 0U) &&
+             (GLITCH_GetBitCounter() == 9U) &&
+             ((GLITCH_PORT->ODR & GLITCH_ALL_MASK) == 0U))
+         {
+             pass_ccc++;
+         }
+         else
+         {
+             fail_count++;
+         }
+         /* Read NACK recovery test */
+         status = BB_I3C_ReadReg(
+             0x2AU, 0x00U, &rx_data, &t_bit);
+         if ((status == BB_I3C_ERR_BROADCAST) &&
+             (HSCL_Read() == 1U) &&
+             (HSDA_Read() == 1U) &&
+             (GLITCH_IsActive() == 0U) &&
+             (GLITCH_HasFired() == 0U) &&
+             (GLITCH_GetBitCounter() == 9U) &&
+             ((GLITCH_PORT->ODR & GLITCH_ALL_MASK) == 0U))
+         {
+             pass_read++;
+         }
+         else
+         {
+             fail_count++;
+         }
+         /* Write NACK recovery test */
+         status = BB_I3C_WriteReg(
+             0x2AU, 0x00U, 0x55U);
+         if ((status == BB_I3C_ERR_BROADCAST) &&
+             (HSCL_Read() == 1U) &&
+             (HSDA_Read() == 1U) &&
+             (GLITCH_IsActive() == 0U) &&
+             (GLITCH_HasFired() == 0U) &&
+             (GLITCH_GetBitCounter() == 9U) &&
+             ((GLITCH_PORT->ODR & GLITCH_ALL_MASK) == 0U))
+         {
+             pass_write++;
+         }
+         else
+         {
+             fail_count++;
+         }
+     }
+  }
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-     GLITCH_BeginTransaction();
-     BB_I3C_Start();
-     BB_I3C_WriteByte_PP(0x55U);
-     BB_I3C_Stop();
-     GLITCH_EndTransaction();
-     fired_status = GLITCH_HasFired();
-     bit_count = GLITCH_GetBitCounter();
-     gpio_state = GLITCH_PORT->ODR &
-                  GLITCH_ALL_MASK;
-     LL_mDelay(10);
+     __NOP();
   }
   /* USER CODE END 3 */
 }
