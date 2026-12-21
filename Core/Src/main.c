@@ -104,7 +104,48 @@ int main(void)
   BB_Init();
   BB_I3C_Init();
   GLITCH_Init();
-  GLITCH_Tests_RunAll();
+  GLITCH_Config_t config = {
+     .enabled    = 0U,
+     .width_ns   = 0U,
+     .target_bit = 0U,
+     .delay_ns   = 0U,
+     .edge       = GLITCH_EDGE_RISING
+  };
+  volatile uint8_t config_status;
+  volatile uint32_t pass_count = 0U;
+  volatile uint32_t fail_count = 0U;
+  volatile uint32_t data_error = 0U;
+  volatile uint32_t idle_error = 0U;
+  volatile uint8_t last_status = 0U;
+  volatile uint8_t last_data = 0U;
+  uint8_t rx_data = 0U;
+  config_status = GLITCH_Configure(&config);
+  if (config_status == 0U)
+  {
+     for (uint32_t i = 0U; i < 1000U; i++)
+     {
+         last_status = BB_I2C_ReadReg(
+             0x50U, 0x00U, &rx_data);
+         last_data = rx_data;
+         if (last_status != BB_I2C_OK)
+         {
+             fail_count++;
+         }
+         else if (rx_data != 0x51U)
+         {
+             data_error++;
+         }
+         else if ((HSCL_Read() != 1U) ||
+                  (HSDA_Read() != 1U))
+         {
+             idle_error++;
+         }
+         else
+         {
+             pass_count++;
+         }
+     }
+  }
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
